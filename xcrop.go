@@ -24,7 +24,7 @@ const (
 	DefaultTimeout = 30 * time.Second
 
 	// Version is the SDK version.
-	Version = "1.1.0"
+	Version = "1.2.0"
 )
 
 // Client is the XCROP API client. Use NewClient to create one.

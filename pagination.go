@@ -72,8 +72,12 @@ func (it *Iterator[T]) Next() bool {
 	}
 
 	it.meta = meta
-	it.cursor = meta.Cursor
-	it.hasNext = meta.HasNext
+	// The API sends next_cursor / has_next_page; the older cursor / has_next keys are still honored.
+	it.cursor = meta.NextCursor
+	if it.cursor == "" {
+		it.cursor = meta.Cursor
+	}
+	it.hasNext = (meta.HasNextPage || meta.HasNext) && it.cursor != ""
 	it.items = items
 	it.index = 0
 	it.started = true

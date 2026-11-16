@@ -6,11 +6,7 @@ import (
 	"strconv"
 )
 
-// CommunitiesService handles X Community endpoints.
-//
-// Beta: these endpoints are under active development on the API and currently
-// return a 503 Service Unavailable while the backend integration is finished.
-// Use IsServerError(err) or inspect (*APIError).StatusCode to detect this.
+// CommunitiesService handles X Community endpoints (details, tweets, members, moderators).
 type CommunitiesService struct {
 	http *httpClient
 }
@@ -26,8 +22,6 @@ type CommunityResponse struct {
 }
 
 // Get retrieves community details by ID.
-//
-// Beta: may currently return a 503 while this endpoint is under development.
 func (s *CommunitiesService) Get(ctx context.Context, communityID string) (*Community, error) {
 	if communityID == "" {
 		return nil, fmt.Errorf("xcrop: communityId must not be empty")
@@ -47,8 +41,8 @@ func (s *CommunitiesService) Get(ctx context.Context, communityID string) (*Comm
 type CommunityListParams struct {
 	Count  int
 	Cursor string
-	// Sort accepts "latest", "popular", or "engagement" for ListTweets/GetTweets,
-	// and "default", "followers", or "name" for ListMembers/GetMembers.
+	// Sort: tweets accept only "latest" (the default, no other order exists);
+	// members and moderators accept "default" or "name".
 	Sort string
 }
 
@@ -70,8 +64,6 @@ func buildCommunityQuery(params *CommunityListParams) map[string]string {
 
 // ListTweets retrieves tweets from a community timeline. Returns an iterator for
 // automatic pagination.
-//
-// Beta: may currently return a 503 while this endpoint is under development.
 func (s *CommunitiesService) ListTweets(ctx context.Context, communityID string, params *CommunityListParams) *Iterator[Tweet] {
 	if communityID == "" {
 		return errIterator[Tweet](fmt.Errorf("xcrop: communityId must not be empty"))
@@ -81,8 +73,6 @@ func (s *CommunitiesService) ListTweets(ctx context.Context, communityID string,
 }
 
 // GetTweets retrieves a single page of tweets from a community timeline.
-//
-// Beta: may currently return a 503 while this endpoint is under development.
 func (s *CommunitiesService) GetTweets(ctx context.Context, communityID string, params *CommunityListParams) ([]Tweet, Meta, error) {
 	if communityID == "" {
 		return nil, Meta{}, fmt.Errorf("xcrop: communityId must not be empty")
@@ -100,9 +90,7 @@ func (s *CommunitiesService) GetTweets(ctx context.Context, communityID string, 
 }
 
 // ListMembers retrieves members of a community. Returns an iterator for automatic
-// pagination.
-//
-// Beta: may currently return a 503 while this endpoint is under development.
+// pagination. X serves whole pages, so a page may hold more rows than Count.
 func (s *CommunitiesService) ListMembers(ctx context.Context, communityID string, params *CommunityListParams) *Iterator[User] {
 	if communityID == "" {
 		return errIterator[User](fmt.Errorf("xcrop: communityId must not be empty"))
@@ -112,8 +100,6 @@ func (s *CommunitiesService) ListMembers(ctx context.Context, communityID string
 }
 
 // GetMembers retrieves a single page of community members.
-//
-// Beta: may currently return a 503 while this endpoint is under development.
 func (s *CommunitiesService) GetMembers(ctx context.Context, communityID string, params *CommunityListParams) ([]User, Meta, error) {
 	if communityID == "" {
 		return nil, Meta{}, fmt.Errorf("xcrop: communityId must not be empty")
@@ -122,6 +108,34 @@ func (s *CommunitiesService) GetMembers(ctx context.Context, communityID string,
 	err := s.http.do(ctx, requestOptions{
 		method: "GET",
 		path:   "/communities/" + communityID + "/members",
+		query:  buildCommunityQuery(params),
+	}, &resp)
+	if err != nil {
+		return nil, Meta{}, err
+	}
+	return resp.Data, resp.Meta, nil
+}
+
+// ListModerators retrieves the moderators of a community (X's members list never
+// includes them). Rows carry User.CommunityRole. Returns an iterator for automatic
+// pagination. Sort accepts "default" or "name". A page may hold more rows than Count.
+func (s *CommunitiesService) ListModerators(ctx context.Context, communityID string, params *CommunityListParams) *Iterator[User] {
+	if communityID == "" {
+		return errIterator[User](fmt.Errorf("xcrop: communityId must not be empty"))
+	}
+	query := buildCommunityQuery(params)
+	return newIterator(ctx, makePaginatedFetcher[User](s.http, "GET", "/communities/"+communityID+"/moderators", query, nil))
+}
+
+// GetModerators retrieves a single page of community moderators.
+func (s *CommunitiesService) GetModerators(ctx context.Context, communityID string, params *CommunityListParams) ([]User, Meta, error) {
+	if communityID == "" {
+		return nil, Meta{}, fmt.Errorf("xcrop: communityId must not be empty")
+	}
+	var resp UsersResponse
+	err := s.http.do(ctx, requestOptions{
+		method: "GET",
+		path:   "/communities/" + communityID + "/moderators",
 		query:  buildCommunityQuery(params),
 	}, &resp)
 	if err != nil {

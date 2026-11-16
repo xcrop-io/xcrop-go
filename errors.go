@@ -14,9 +14,32 @@ type APIError struct {
 	Message string
 	// Code is the machine-readable error code (e.g., "RATE_LIMITED", "NOT_FOUND").
 	Code string
+	// Reason is the machine-readable detail some 404s carry: "suspended",
+	// "deactivated" or "not_found" (with USER_SUSPENDED / USER_UNAVAILABLE / NOT_FOUND).
+	Reason string
 	// RetryAfter is the duration from the Retry-After header (429 responses only).
 	RetryAfter time.Duration
 }
+
+// Error codes the API returns in the "code" field of an error body.
+const (
+	// ErrCodeNotFound: the tweet, user, list or community does not exist (404).
+	ErrCodeNotFound = "NOT_FOUND"
+	// ErrCodeUserSuspended: the account is suspended (404, Reason "suspended").
+	ErrCodeUserSuspended = "USER_SUSPENDED"
+	// ErrCodeUserUnavailable: the account is deactivated or restricted (404; see Reason).
+	ErrCodeUserUnavailable = "USER_UNAVAILABLE"
+	// ErrCodeBadCommunityID: the community id is not numeric (400).
+	ErrCodeBadCommunityID = "BAD_COMMUNITY_ID"
+	// ErrCodeBadTimeWindow: invalid since/until, or since after until (400).
+	ErrCodeBadTimeWindow = "BAD_TIME_WINDOW"
+	// ErrCodeBadUserID: invalid numeric user id in id:<digits> or user_id (400).
+	ErrCodeBadUserID = "BAD_USER_ID"
+	// ErrCodeBadSort: unsupported sort value (400).
+	ErrCodeBadSort = "BAD_SORT"
+	// ErrCodeInternalError: unexpected server error (500).
+	ErrCodeInternalError = "INTERNAL_ERROR"
+)
 
 func (e *APIError) Error() string {
 	if e.Code != "" {
@@ -33,6 +56,23 @@ func IsNotFound(err error) bool {
 	}
 	return false
 }
+
+// HasCode reports whether err is an *APIError carrying the given error code
+// (see the ErrCode constants).
+func HasCode(err error, code string) bool {
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.Code == code
+	}
+	return false
+}
+
+// IsUserSuspended reports whether the error says the account is suspended (code USER_SUSPENDED).
+func IsUserSuspended(err error) bool { return HasCode(err, ErrCodeUserSuspended) }
+
+// IsUserUnavailable reports whether the error says the account is deactivated or
+// restricted (code USER_UNAVAILABLE). Use IsUserSuspended for suspended accounts.
+func IsUserUnavailable(err error) bool { return HasCode(err, ErrCodeUserUnavailable) }
 
 // IsRateLimited reports whether the error is a 429 Too Many Requests.
 func IsRateLimited(err error) bool {

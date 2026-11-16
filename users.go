@@ -266,6 +266,34 @@ func (s *UsersService) GetFollowerIDs(ctx context.Context, username string, para
 	return resp.Data, resp.Meta, nil
 }
 
+// ListFollowingIDs retrieves the IDs of the accounts a user follows. Returns an iterator
+// for automatic pagination. Lightweight bulk endpoint, the mirror of ListFollowerIDs
+// (up to 5000 IDs per page, no profile metadata).
+func (s *UsersService) ListFollowingIDs(ctx context.Context, username string, params *PaginationParams) *Iterator[string] {
+	if username == "" {
+		return errIterator[string](fmt.Errorf("xcrop: username must not be empty"))
+	}
+	query := buildPaginationQuery(params)
+	return newIterator(ctx, makePaginatedFetcher[string](s.http, "GET", "/users/"+username+"/following-ids", query, nil))
+}
+
+// GetFollowingIDs retrieves a single page of following IDs (up to 5000 per call).
+func (s *UsersService) GetFollowingIDs(ctx context.Context, username string, params *PaginationParams) ([]string, Meta, error) {
+	if username == "" {
+		return nil, Meta{}, fmt.Errorf("xcrop: username must not be empty")
+	}
+	var resp FollowerIDsResponse
+	err := s.http.do(ctx, requestOptions{
+		method: "GET",
+		path:   "/users/" + username + "/following-ids",
+		query:  buildPaginationQuery(params),
+	}, &resp)
+	if err != nil {
+		return nil, Meta{}, err
+	}
+	return resp.Data, resp.Meta, nil
+}
+
 // BatchGet retrieves multiple users by usernames in a single request. Max 100.
 func (s *UsersService) BatchGet(ctx context.Context, usernames []string) ([]User, error) {
 	if len(usernames) == 0 {
@@ -289,6 +317,42 @@ func (s *UsersService) BatchGet(ctx context.Context, usernames []string) ([]User
 		return nil, err
 	}
 	return resp.Data, nil
+}
+
+// BatchGetByIDs retrieves multiple users by numeric X user id in a single request. Max 100.
+// Ids are sent as strings so values above 2^53 keep their precision.
+func (s *UsersService) BatchGetByIDs(ctx context.Context, ids []string) ([]User, error) {
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("xcrop: ids must not be empty")
+	}
+	if len(ids) > 100 {
+		return nil, fmt.Errorf("xcrop: BatchGetByIDs supports max 100 ids, got %d", len(ids))
+	}
+
+	body := struct {
+		IDs []string `json:"ids"`
+	}{IDs: ids}
+
+	var resp UsersResponse
+	err := s.http.do(ctx, requestOptions{
+		method: "POST",
+		path:   "/users/batch",
+		body:   body,
+	}, &resp)
+	if err != nil {
+		return nil, err
+	}
+	return resp.Data, nil
+}
+
+// UserID returns the username argument form for a numeric X user id. Pass it to any
+// Users method that takes a username on its data routes (Get, GetTweets, GetFollowers, ...):
+//
+//	user, err := client.Users.Get(ctx, xcrop.UserID("44196397"))
+//
+// The API resolves the id to the current handle, so it survives a rename.
+func UserID(id string) string {
+	return "id:" + id
 }
 
 // CheckFollowResponse wraps a follow-relationship check result.
@@ -324,7 +388,7 @@ func (s *UsersService) CheckFollow(ctx context.Context, source, target string) (
 // QualifiedAccountResponse wraps a check-qualified-account result.
 type QualifiedAccountResponse struct {
 	Data QualifiedAccountResult `json:"data"`
-	Meta Meta                  `json:"meta"`
+	Meta Meta                   `json:"meta"`
 }
 
 // CheckQualifiedAccount checks whether a user meets minimum followers and minimum

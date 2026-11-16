@@ -40,7 +40,7 @@ func main() {
 
 ## Features
 
-- **44 API endpoints**: users, tweets, search, lists, communities, trending, account monitoring, write operations, interaction checks, eligibility checks
+- **47 API endpoints**: users, tweets, search, lists, communities, trending, account monitoring, write operations, interaction checks, eligibility checks
 - **Auto-retry**: exponential backoff on 429 (rate limit) and 5xx (server error), max 3 retries
 - **Pagination iterator**: iterate through pages automatically with `Next()`/`Item()` pattern
 - **Context support**: all methods accept `context.Context` for cancellation and timeouts
@@ -48,7 +48,7 @@ func main() {
 - **Typed errors**: `*xcrop.APIError` with status code, message, and error code
 - **Zero dependencies**: only Go standard library
 
-Rate limits are per API key, by plan: **60 req/min (Starter)**, **300 req/min (Basic)**, **600 req/min (Pro)**, **300 req/min (PAYG)**. All 44 endpoints, including Write API and interaction/eligibility checks, are available on every plan, including the free Starter tier; plans differ only by monthly credits, rate limit, and credit price.
+Rate limits are per API key, by plan: **60 req/min (Starter)**, **300 req/min (Basic)**, **600 req/min (Pro)**, **300 req/min (PAYG)**. All 47 endpoints, including Write API and interaction/eligibility checks, are available on every plan, including the free Starter tier; plans differ only by monthly credits, rate limit, and credit price.
 
 ## Usage
 
@@ -97,6 +97,28 @@ media, meta, err := client.Users.GetMedia(ctx, "elonmusk", params)
 verified, meta, err := client.Users.GetVerifiedFollowers(ctx, "elonmusk", params)
 following, meta, err := client.Users.GetFollowing(ctx, "elonmusk", params)
 ids, meta, err := client.Users.GetFollowerIDs(ctx, "elonmusk", &xcrop.PaginationParams{Count: 5000})
+followingIDs, meta, err := client.Users.GetFollowingIDs(ctx, "elonmusk", &xcrop.PaginationParams{Count: 5000})
+
+// Numeric ids work wherever a username does (an id survives a rename)
+user, err := client.Users.Get(ctx, xcrop.UserID("44196397")) // "id:44196397"
+byID, err := client.Users.BatchGetByIDs(ctx, []string{"44196397", "783214"}) // ids as strings, max 100
+
+// Also return suspended/deactivated accounts as rows with Unavailable set (not billed)
+followers, meta, err := client.Users.GetFollowers(ctx, "nasa", &xcrop.PaginationParams{
+    Count: 100, IncludeUnavailable: true,
+})
+for _, f := range followers {
+    if f.Unavailable {
+        if f.UnavailableReason != nil {
+            fmt.Println(f.ID, *f.UnavailableReason)
+        }
+    }
+}
+
+// Time window on mentions (unix seconds or ISO date)
+mentions, meta, err = client.Users.GetMentions(ctx, "elonmusk", &xcrop.PaginationParams{
+    Since: "2026-11-01", Until: "2026-11-15",
+})
 
 // Eligibility checks for giveaway/airdrop gating
 qa, err := client.Users.CheckQualifiedAccount(ctx, "elonmusk", 100, 30) // min 100 followers, 30 days old
@@ -114,8 +136,26 @@ replies, meta, err := client.Tweets.GetConversation(ctx, "1234567890", &xcrop.Pa
     Count: 50,
 })
 
-// Get quote tweets
+// Conversation sort: "latest" (default) | "relevance" | "likes"; optional since/until window.
+// meta.ThreadContext holds the tweets above a mid-thread tweet (oldest first).
+replies, meta, err = client.Tweets.GetConversation(ctx, "1234567890", &xcrop.PaginationParams{
+    Sort: "likes", Since: "2026-11-01",
+})
+fmt.Println(meta.Sort, len(meta.ThreadContext))
+
+// Get quote tweets (also accepts Since / Until)
 quotes, meta, err := client.Tweets.GetQuotes(ctx, "1234567890", params)
+
+// Who reposted a tweet (1 credit per user)
+retweeters, meta, err := client.Tweets.GetRetweeters(ctx, "1234567890", &xcrop.PaginationParams{Count: 100})
+
+// New tweet fields: URL, Lang, InReplyTo, QuotedTweet, RetweetedTweet, IsLongPost
+// (Text is the full long post), Entities.Symbols, PossiblySensitive, Edit,
+// HasCommunityNotes, Place, Card, Metrics.Quotes
+fmt.Println(tweet.URL, tweet.IsLongPost)
+if tweet.Metrics != nil {
+    fmt.Println(tweet.Metrics.Quotes)
+}
 
 // Batch lookup (max 100 IDs)
 tweets, err := client.Tweets.BatchGet(ctx, []string{"123", "456", "789"})
@@ -197,20 +237,29 @@ subscribers, meta, err := client.Lists.GetSubscribers(ctx, "1234567890", params)
 
 ### Communities
 
-Beta: these endpoints are under active development on the API and currently return a `503 Service Unavailable` while the backend integration is finished. Check `xcrop.IsServerError(err)` and retry later.
+Community endpoints are live. X serves whole pages, so members, moderators and replies may return more rows than `Count` (treat it as a minimum).
 
 ```go
 community, err := client.Communities.Get(ctx, "1708766018985501165")
 
 tweets, meta, err := client.Communities.GetTweets(ctx, "1708766018985501165", &xcrop.CommunityListParams{
     Count: 20,
-    Sort:  "latest", // "latest" | "popular" | "engagement"
+    Sort:  "latest", // tweets: "latest" only
 })
 
 members, meta, err := client.Communities.GetMembers(ctx, "1708766018985501165", &xcrop.CommunityListParams{
     Count: 20,
-    Sort:  "default", // "default" | "followers" | "name"
+    Sort:  "default", // members and moderators: "default" | "name"
 })
+
+// Moderators (X's members list never includes them); rows carry CommunityRole
+mods, meta, err := client.Communities.GetModerators(ctx, "1708766018985501165", &xcrop.CommunityListParams{
+    Count: 20,
+    Sort:  "name",
+})
+if len(mods) > 0 && mods[0].CommunityRole != nil {
+    fmt.Println(*mods[0].CommunityRole) // "Admin" | "Moderator"
+}
 ```
 
 ### Trending & Account Monitoring
@@ -219,7 +268,7 @@ members, meta, err := client.Communities.GetMembers(ctx, "1708766018985501165", 
 // Trending topics
 topics, err := client.Trending.Get(ctx)
 for _, t := range topics {
-    fmt.Printf("%s (%d tweets)\n", t.Name, t.TweetCount)
+    fmt.Printf("#%d %s\n", t.Rank, t.Name) // Rank is X's order, 1-based; Volume is always nil
 }
 
 // Account monitoring: track key accounts via tweets/mentions/replies polling
@@ -262,6 +311,10 @@ client.Tweets.Unretweet(ctx, "1234567890")
 client.Users.Follow(ctx, "elonmusk")
 client.Users.Unfollow(ctx, "elonmusk")
 
+// Credit balance (free call): plan allowance + top-up
+credits, err := client.Account.Credits(ctx)
+fmt.Println(credits.TotalRemaining, credits.PlanRemaining, credits.TopupRemaining)
+
 // Disconnect when done
 client.Account.Disconnect(ctx)
 ```
@@ -294,18 +347,22 @@ user, err := client.Users.Get(ctx, "nonexistent_user")
 if err != nil {
     if xcrop.IsNotFound(err) {
         fmt.Println("User not found")
+    } else if xcrop.IsUserSuspended(err) {
+        fmt.Println("Account is suspended") // code USER_SUSPENDED
     } else if xcrop.IsRateLimited(err) {
         fmt.Println("Rate limited (retries exhausted)")
     } else if xcrop.IsUnauthorized(err) {
         fmt.Println("Invalid API key")
     } else if apiErr, ok := err.(*xcrop.APIError); ok {
-        fmt.Printf("API error: %s (code=%s, status=%d)\n",
-            apiErr.Message, apiErr.Code, apiErr.StatusCode)
+        fmt.Printf("API error: %s (code=%s, reason=%s, status=%d)\n",
+            apiErr.Message, apiErr.Code, apiErr.Reason, apiErr.StatusCode)
     } else {
         fmt.Printf("Network/other error: %v\n", err)
     }
 }
 ```
+
+Error codes are exported as constants: `ErrCodeNotFound`, `ErrCodeUserSuspended`, `ErrCodeUserUnavailable` (404s, with `Reason` such as `suspended` or `deactivated`), `ErrCodeBadCommunityID`, `ErrCodeBadTimeWindow`, `ErrCodeBadUserID`, `ErrCodeBadSort` (400s) and `ErrCodeInternalError` (500). Use `xcrop.HasCode(err, code)`, `IsUserSuspended(err)` or `IsUserUnavailable(err)` to test them.
 
 ### Context & Cancellation
 
@@ -337,20 +394,20 @@ Full API documentation: [https://xcrop.io/docs](https://xcrop.io/docs)
 
 | Service | Description |
 |---------|-------------|
-| `client.Users` | User profiles, tweets, followers, follower IDs, following, mentions, replies, media, verified-followers, batch, check-follow, follow/unfollow, eligibility checks (qualified-account, qualified-name) |
-| `client.Tweets` | Single tweet, conversation, quotes, batch, create/reply/quote/delete, like/unlike, retweet/unretweet, interaction checks (retweet/reply/quote) |
+| `client.Users` | User profiles, tweets, followers, follower IDs, following, following IDs, mentions, replies, media, verified-followers, batch (usernames or ids), check-follow, follow/unfollow, eligibility checks (qualified-account, qualified-name) |
+| `client.Tweets` | Single tweet, conversation, quotes, retweeters, batch, create/reply/quote/delete, like/unlike, retweet/unretweet, interaction checks (retweet/reply/quote) |
 | `client.Search` | Tweet search, user search |
 | `client.Lists` | List tweets, members, subscribers |
-| `client.Communities` | Community details, tweets, members (beta, may return 503) |
+| `client.Communities` | Community details, tweets, members, moderators |
 | `client.Trending` | Trending topics |
-| `client.Account` | Connect/disconnect X account, check status, for account monitoring and Write API |
+| `client.Account` | Connect/disconnect X account, check status, credit balance, for account monitoring and Write API |
 | `client.Stream` | SSE real-time stream |
 
 ### Rate Limits & Pricing
 
 | Plan | Rate limit | Notes |
 |------|------------|-------|
-| Starter (free) | 60 req/min | All 44 endpoints available, limited monthly credits |
+| Starter (free) | 60 req/min | All 47 endpoints available, limited monthly credits |
 | Basic | 300 req/min | |
 | Pro | 600 req/min | |
 | Pay-as-you-go | 300 req/min | |
@@ -380,6 +437,15 @@ for scanner.Scan() {
     }
 }
 ```
+
+## Changes in 1.2.0
+
+- New: `Tweets.ListRetweeters`, `Users.ListFollowingIDs`, `Users.BatchGetByIDs`, `Communities.ListModerators`, `Account.Credits`, `xcrop.UserID`
+- New params on `PaginationParams`: `Since`, `Until`, `Sort`, `IncludeUnavailable`
+- New error helpers: `IsUserSuspended`, `IsUserUnavailable`, `HasCode`, and the `ErrCode*` constants
+- Fixed: `Users.Get` and `Tweets.Get` failed to decode because `created_at` arrives in X's format (`Wed Dec 19 20:20:32 +0000 2007`); `CreatedAt` stays a `time.Time` and now accepts both that format and RFC 3339 (a missing or unrecognised value leaves it zero; check `CreatedAt.IsZero()`)
+- Fixed: iterators stopped after the first page (they now read `meta.next_cursor` / `meta.has_next_page`)
+- Fixed: tweets with hashtags failed to decode (the API sends hashtags as plain strings)
 
 ## License
 

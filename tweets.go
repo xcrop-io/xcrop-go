@@ -46,6 +46,10 @@ func (s *TweetsService) ListConversation(ctx context.Context, tweetID string, pa
 }
 
 // GetConversation retrieves a single page of a tweet's conversation.
+// PaginationParams.Sort accepts "latest" (default, X newest-first), "relevance" or
+// "likes"; "popular" and "engagement" mean relevance. Since/Until limit the replies to a
+// time window. For a mid-thread tweet the returned Meta.ThreadContext holds the tweets
+// above it, oldest first.
 func (s *TweetsService) GetConversation(ctx context.Context, tweetID string, params *PaginationParams) ([]Tweet, Meta, error) {
 	if tweetID == "" {
 		return nil, Meta{}, fmt.Errorf("xcrop: tweetId must not be empty")
@@ -80,6 +84,33 @@ func (s *TweetsService) GetQuotes(ctx context.Context, tweetID string, params *P
 	err := s.http.do(ctx, requestOptions{
 		method: "GET",
 		path:   "/tweets/" + tweetID + "/quotes",
+		query:  buildPaginationQuery(params),
+	}, &resp)
+	if err != nil {
+		return nil, Meta{}, err
+	}
+	return resp.Data, resp.Meta, nil
+}
+
+// ListRetweeters retrieves the users who reposted a tweet. Returns an iterator for
+// automatic pagination. Billed per user returned.
+func (s *TweetsService) ListRetweeters(ctx context.Context, tweetID string, params *PaginationParams) *Iterator[User] {
+	if tweetID == "" {
+		return errIterator[User](fmt.Errorf("xcrop: tweetId must not be empty"))
+	}
+	query := buildPaginationQuery(params)
+	return newIterator(ctx, makePaginatedFetcher[User](s.http, "GET", "/tweets/"+tweetID+"/retweeters", query, nil))
+}
+
+// GetRetweeters retrieves a single page of users who reposted a tweet.
+func (s *TweetsService) GetRetweeters(ctx context.Context, tweetID string, params *PaginationParams) ([]User, Meta, error) {
+	if tweetID == "" {
+		return nil, Meta{}, fmt.Errorf("xcrop: tweetId must not be empty")
+	}
+	var resp UsersResponse
+	err := s.http.do(ctx, requestOptions{
+		method: "GET",
+		path:   "/tweets/" + tweetID + "/retweeters",
 		query:  buildPaginationQuery(params),
 	}, &resp)
 	if err != nil {

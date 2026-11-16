@@ -81,3 +81,23 @@ func (s *AccountService) Disconnect(ctx context.Context) (*WriteResult, error) {
 	}
 	return &resp.Data, nil
 }
+
+// CreditsResponse wraps the credit balance result.
+type CreditsResponse struct {
+	Data AccountCredits `json:"data"`
+}
+
+// Credits returns the current credit balance of the API key's account: the plan
+// allowance for the current period plus the separate top-up balance. Free (no credits
+// charged).
+func (s *AccountService) Credits(ctx context.Context) (*AccountCredits, error) {
+	var resp CreditsResponse
+	err := s.http.do(ctx, requestOptions{
+		method: "GET",
+		path:   "/account/credits",
+	}, &resp)
+	if err != nil {
+		return nil, err
+	}
+	return &resp.Data, nil
+}

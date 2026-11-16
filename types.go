@@ -1,6 +1,9 @@
 package xcrop
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Meta contains response metadata returned by the API.
 type Meta struct {
@@ -9,6 +12,20 @@ type Meta struct {
 	Total     int    `json:"total,omitempty"`
 	Cursor    string `json:"cursor,omitempty"`
 	HasNext   bool   `json:"has_next,omitempty"`
+
+	// NextCursor and HasNextPage are the pagination keys the API sends today
+	// (meta.next_cursor / meta.has_next_page). Cursor and HasNext are kept for
+	// backward compatibility.
+	NextCursor  string `json:"next_cursor,omitempty"`
+	HasNextPage bool   `json:"has_next_page,omitempty"`
+
+	// Sort is the sort actually applied (conversation endpoint).
+	Sort string `json:"sort,omitempty"`
+	// ThreadContext holds the tweets above a mid-thread tweet, oldest first
+	// (conversation endpoint only; empty for a root tweet).
+	ThreadContext []Tweet `json:"thread_context,omitempty"`
+	// Note is a human-readable explanation the API attaches to some pages.
+	Note string `json:"note,omitempty"`
 }
 
 // User represents an X/Twitter user profile.
@@ -31,6 +48,39 @@ type User struct {
 	ListedCount     int       `json:"listed_count"`
 	CreatedAt       time.Time `json:"created_at"`
 	PinnedTweetID   string    `json:"pinned_tweet_id,omitempty"`
+
+	// Fields as the API names them today. The older fields above are kept for
+	// backward compatibility. Nullable: nil means X did not send it.
+	Followers      *int     `json:"followers"`
+	Following      *int     `json:"following"`
+	TweetsCount    *int     `json:"tweets_count"`
+	Listed         *int     `json:"listed"`
+	VerifiedType   *string  `json:"verified_type"`
+	ProfileImage   *string  `json:"profile_image"`
+	Website        *string  `json:"website"`
+	BannerImage    *string  `json:"banner_image"`
+	MediaCount     *int     `json:"media_count"`
+	CanDM          *bool    `json:"can_dm"`
+	PinnedTweetIDs []string `json:"pinned_tweet_ids"`
+	// Automated is X's "Automated by @owner" bot label; AutomatedBy is the owner handle.
+	Automated   *bool        `json:"automated"`
+	AutomatedBy *string      `json:"automated_by"`
+	Affiliation *Affiliation `json:"affiliation"`
+	// CommunityRole is "Admin", "Moderator" or "Member". Present on community
+	// member/moderator rows only.
+	CommunityRole *string `json:"community_role,omitempty"`
+	// Unavailable is true on rows returned by include_unavailable=true for
+	// suspended/deactivated accounts. Every other field of such a row is nil/zero
+	// and the row is not billed.
+	Unavailable       bool    `json:"unavailable,omitempty"`
+	UnavailableReason *string `json:"unavailable_reason,omitempty"`
+}
+
+// Affiliation is the organisation badge shown on a profile.
+type Affiliation struct {
+	Label    *string `json:"label"`
+	Username *string `json:"username"`
+	BadgeURL *string `json:"badge_url"`
 }
 
 // Tweet represents an X/Twitter tweet.
@@ -58,6 +108,74 @@ type Tweet struct {
 	Entities         *Entities  `json:"entities,omitempty"`
 	Media            []Media    `json:"media,omitempty"`
 	QuotedTweet      *Tweet     `json:"quoted_tweet,omitempty"`
+
+	// Fields added in the API update of 16/11/2026. Nullable: nil means X did not send it.
+	URL string `json:"url,omitempty"`
+	// Lang is the post language code (the older Language field reads a different key).
+	Lang *string `json:"lang"`
+	// InReplyTo is set for replies only.
+	InReplyTo *InReplyTo `json:"in_reply_to,omitempty"`
+	// RetweetedTweet is the original post of a repost (one nesting level).
+	RetweetedTweet *Tweet `json:"retweeted_tweet,omitempty"`
+	// QuotedTweetID and RetweetedTweetID are set when the post quotes/reposts another.
+	QuotedTweetID    *string `json:"quoted_tweet_id,omitempty"`
+	RetweetedTweetID *string `json:"retweeted_tweet_id,omitempty"`
+	// IsLongPost is true when Text carries a long post (over 280 chars) in full.
+	IsLongPost bool `json:"is_long_post"`
+	// PossiblySensitive and HasCommunityNotes are nil when X did not send them.
+	PossiblySensitive *bool       `json:"possibly_sensitive"`
+	HasCommunityNotes *bool       `json:"has_community_notes"`
+	Edit              *TweetEdit  `json:"edit,omitempty"`
+	Place             *TweetPlace `json:"place,omitempty"`
+	Card              *TweetCard  `json:"card,omitempty"`
+	// Metrics mirrors the API's nested metrics object.
+	Metrics *TweetMetrics `json:"metrics,omitempty"`
+}
+
+// InReplyTo describes the post a reply answers.
+type InReplyTo struct {
+	TweetID  *string `json:"tweet_id"`
+	UserID   *string `json:"user_id"`
+	Username *string `json:"username"`
+}
+
+// TweetMetrics is the nested engagement counters object of a tweet.
+type TweetMetrics struct {
+	Likes     int `json:"likes"`
+	Retweets  int `json:"retweets"`
+	Replies   int `json:"replies"`
+	Quotes    int `json:"quotes"`
+	Views     int `json:"views"`
+	Bookmarks int `json:"bookmarks"`
+}
+
+// TweetEdit is the edit state of a tweet.
+type TweetEdit struct {
+	IsEdited      bool     `json:"is_edited"`
+	EditTweetIDs  []string `json:"edit_tweet_ids"`
+	EditableUntil *string  `json:"editable_until"`
+}
+
+// TweetPlace is the place attached to a tweet.
+type TweetPlace struct {
+	FullName    *string `json:"full_name"`
+	Country     *string `json:"country"`
+	CountryCode *string `json:"country_code"`
+}
+
+// TweetCard is the link/poll card attached to a tweet.
+type TweetCard struct {
+	Name  *string `json:"name"`
+	URL   *string `json:"url"`
+	Title *string `json:"title"`
+	// Poll lists the poll choices when the card is a poll, otherwise nil.
+	Poll []PollChoice `json:"poll"`
+}
+
+// PollChoice is one choice of a poll card.
+type PollChoice struct {
+	Label string `json:"label"`
+	Votes int    `json:"votes"`
 }
 
 // RefTweet represents a referenced tweet (replied_to, quoted, retweeted).
@@ -71,6 +189,8 @@ type Entities struct {
 	URLs     []EntityURL     `json:"urls,omitempty"`
 	Mentions []EntityMention `json:"mentions,omitempty"`
 	Hashtags []EntityHashtag `json:"hashtags,omitempty"`
+	// Symbols are cashtags (the text after the dollar sign).
+	Symbols []string `json:"symbols,omitempty"`
 }
 
 // EntityURL represents a URL entity in a tweet.
@@ -84,6 +204,8 @@ type EntityURL struct {
 
 // EntityMention represents a user mention entity.
 type EntityMention struct {
+	ID       string `json:"id,omitempty"`
+	Name     string `json:"name,omitempty"`
 	Username string `json:"username"`
 	Start    int    `json:"start"`
 	End      int    `json:"end"`
@@ -96,6 +218,23 @@ type EntityHashtag struct {
 	End   int    `json:"end"`
 }
 
+// UnmarshalJSON accepts both the plain string form the API sends today ("bitcoin")
+// and an object form ({"tag": "bitcoin", "start": 0, "end": 8}).
+func (h *EntityHashtag) UnmarshalJSON(b []byte) error {
+	var tag string
+	if err := json.Unmarshal(b, &tag); err == nil {
+		*h = EntityHashtag{Tag: tag}
+		return nil
+	}
+	type plain EntityHashtag
+	var p plain
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	*h = EntityHashtag(p)
+	return nil
+}
+
 // Media represents a media attachment on a tweet.
 type Media struct {
 	Type       string `json:"type"`
@@ -105,6 +244,8 @@ type Media struct {
 	Height     int    `json:"height"`
 	DurationMs int    `json:"duration_ms,omitempty"`
 	AltText    string `json:"alt_text,omitempty"`
+	// VideoURL is the playable video file for video/GIF media.
+	VideoURL string `json:"video_url,omitempty"`
 }
 
 // TrendingTopic represents a trending topic.
@@ -113,6 +254,12 @@ type TrendingTopic struct {
 	URL           string `json:"url"`
 	TweetCount    int    `json:"tweet_count"`
 	DomainContext string `json:"domain_context,omitempty"`
+	// Rank is X's own order, 1-based.
+	Rank int `json:"rank,omitempty"`
+	// Query is the search query for the topic.
+	Query string `json:"query,omitempty"`
+	// Volume is always nil: X no longer publishes trend post counts.
+	Volume *int `json:"volume"`
 }
 
 // Relationship represents the follow relationship between two users, as returned by
@@ -140,15 +287,53 @@ type QualifiedNameResult struct {
 }
 
 // Community represents an X/Twitter Community.
-//
-// Beta: the communities endpoints are under active development on the API and may
-// currently return a 503 Service Unavailable. The exact shape of this type may change
-// as the backend integration is finalized.
 type Community struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	MemberCount int    `json:"member_count,omitempty"`
+
+	// Fields below are nullable: nil means X did not send it.
+	ModeratorCount *int              `json:"moderator_count"`
+	CreatedAt      *string           `json:"created_at"`
+	JoinPolicy     *string           `json:"join_policy"`
+	InvitesPolicy  *string           `json:"invites_policy"`
+	IsNSFW         *bool             `json:"is_nsfw"`
+	Question       *string           `json:"question"`
+	Topic          *CommunityTopic   `json:"topic"`
+	SearchTags     []string          `json:"search_tags"`
+	BannerImage    *string           `json:"banner_image"`
+	Rules          []CommunityRule   `json:"rules"`
+	Creator        *User             `json:"creator"`
+	Admin          *User             `json:"admin"`
+	MembersPreview []json.RawMessage `json:"members_preview"`
+	URL            *string           `json:"url"`
+}
+
+// CommunityTopic is the topic a community is filed under.
+type CommunityTopic struct {
+	ID   *string `json:"id"`
+	Name *string `json:"name"`
+}
+
+// CommunityRule is one rule of a community.
+type CommunityRule struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// AccountCredits is the credit balance returned by GET /account/credits (free call).
+// TotalRemaining is the plan allowance left plus the separate top-up balance.
+type AccountCredits struct {
+	Plan               string `json:"plan"`
+	PlanCredits        int    `json:"plan_credits"`
+	PlanUsed           int    `json:"plan_used"`
+	PlanRemaining      int    `json:"plan_remaining"`
+	TopupRemaining     int    `json:"topup_remaining"`
+	TotalRemaining     int    `json:"total_remaining"`
+	PeriodStart        string `json:"period_start"`
+	PeriodEnd          string `json:"period_end"`
+	RateLimitPerMinute int    `json:"rate_limit_per_minute"`
 }
 
 // AccountStatus represents the connected X account status.
@@ -184,9 +369,27 @@ type WriteResult struct {
 }
 
 // PaginationParams specifies pagination options for list endpoints.
+//
+// Sort, Since, Until and IncludeUnavailable are optional and only honored by the
+// endpoints that support them (the API rejects or ignores them elsewhere):
+//   - Sort: tweet conversation ("latest" default, "relevance", "likes"; "popular"
+//     and "engagement" mean relevance); user tweets, user mentions, quotes and
+//     list tweets ("latest" or "popular"); followers ("default", "followers", "name").
+//   - Since / Until (unix seconds or ISO date): user mentions, tweet quotes,
+//     tweet conversation, list tweets.
+//   - IncludeUnavailable: followers, following, verified-followers. Also returns
+//     suspended/deactivated accounts as rows with User.Unavailable set (not billed).
+//
+// Member, moderator and reply pages may return more rows than Count: X serves
+// whole pages, so treat Count as a minimum there.
 type PaginationParams struct {
 	Count  int
 	Cursor string
+
+	Sort               string
+	Since              string
+	Until              string
+	IncludeUnavailable bool
 }
 
 // SearchParams specifies parameters for tweet search.
