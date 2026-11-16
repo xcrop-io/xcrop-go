@@ -147,14 +147,16 @@ func (h *httpClient) doOnce(ctx context.Context, opts requestOptions, dest inter
 	if resp.StatusCode >= 400 {
 		apiErr := &APIError{StatusCode: resp.StatusCode}
 		var errResp struct {
-			Error  string `json:"error"`
-			Code   string `json:"code"`
-			Reason string `json:"reason"`
+			Error   string `json:"error"`
+			Code    string `json:"code"`
+			Reason  string `json:"reason"`
+			XReason string `json:"x_reason"`
 		}
 		if json.Unmarshal(respBody, &errResp) == nil && errResp.Error != "" {
 			apiErr.Message = errResp.Error
 			apiErr.Code = errResp.Code
 			apiErr.Reason = errResp.Reason
+			apiErr.XReason = errResp.XReason
 		} else {
 			apiErr.Message = http.StatusText(resp.StatusCode)
 		}
@@ -228,6 +230,9 @@ func buildPaginationQuery(params *PaginationParams) map[string]string {
 		}
 		if params.Until != "" {
 			q["until"] = params.Until
+		}
+		if params.IncludeReplies != nil {
+			q["include_replies"] = strconv.FormatBool(*params.IncludeReplies)
 		}
 		if params.IncludeUnavailable {
 			q["include_unavailable"] = "true"

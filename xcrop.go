@@ -24,7 +24,7 @@ const (
 	DefaultTimeout = 30 * time.Second
 
 	// Version is the SDK version.
-	Version = "1.2.0"
+	Version = "1.3.0"
 )
 
 // Client is the XCROP API client. Use NewClient to create one.
@@ -38,6 +38,8 @@ type Client struct {
 	Trending    *TrendingService
 	Account     *AccountService
 	Stream      *StreamService
+	DM          *DMService
+	Media       *MediaService
 
 	http *httpClient
 }
@@ -114,6 +116,8 @@ func NewClient(apiKey string, opts ...Option) *Client {
 	c.Trending = newTrendingService(hc)
 	c.Account = newAccountService(hc)
 	c.Stream = newStreamService(hc)
+	c.DM = newDMService(hc)
+	c.Media = newMediaService(hc)
 
 	return c
 }

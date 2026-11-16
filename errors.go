@@ -17,6 +17,8 @@ type APIError struct {
 	// Reason is the machine-readable detail some 404s carry: "suspended",
 	// "deactivated" or "not_found" (with USER_SUSPENDED / USER_UNAVAILABLE / NOT_FOUND).
 	Reason string
+	// XReason is X's own wording on NOT_FOUND / X_REFUSED write errors (the body field x_reason).
+	XReason string
 	// RetryAfter is the duration from the Retry-After header (429 responses only).
 	RetryAfter time.Duration
 }
@@ -37,6 +39,18 @@ const (
 	ErrCodeBadUserID = "BAD_USER_ID"
 	// ErrCodeBadSort: unsupported sort value (400).
 	ErrCodeBadSort = "BAD_SORT"
+	// ErrCodeXRefused: X refused the write (400); see APIError.XReason.
+	ErrCodeXRefused = "X_REFUSED"
+	// ErrCodeDMNotAllowed: the recipient's DM settings refuse this account (403).
+	ErrCodeDMNotAllowed = "DM_NOT_ALLOWED"
+	// ErrCodeNoXAccount: no X account connected, call Account.Connect first (403).
+	ErrCodeNoXAccount = "NO_X_ACCOUNT"
+	// ErrCodePermissionDenied: the API key has no write permission (403).
+	ErrCodePermissionDenied = "PERMISSION_DENIED"
+	// ErrCodePlanUpgradeRequired: the Write API needs a paid plan (403).
+	ErrCodePlanUpgradeRequired = "PLAN_UPGRADE_REQUIRED"
+	// ErrCodeSessionExpired: the connected X session expired, reconnect the account (401).
+	ErrCodeSessionExpired = "SESSION_EXPIRED"
 	// ErrCodeInternalError: unexpected server error (500).
 	ErrCodeInternalError = "INTERNAL_ERROR"
 )

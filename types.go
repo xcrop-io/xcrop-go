@@ -26,6 +26,18 @@ type Meta struct {
 	ThreadContext []Tweet `json:"thread_context,omitempty"`
 	// Note is a human-readable explanation the API attaches to some pages.
 	Note string `json:"note,omitempty"`
+	// Unavailable lists suspended/deactivated accounts among the not-found usernames of
+	// Users.BatchGetWithMeta.
+	Unavailable []UnavailableUser `json:"unavailable,omitempty"`
+	// AsOf is when the trending list was taken (trending endpoint; may be empty).
+	AsOf string `json:"as_of,omitempty"`
+}
+
+// UnavailableUser is a username the batch lookup could not return because the account is
+// suspended or deactivated.
+type UnavailableUser struct {
+	Username string `json:"username"`
+	Reason   string `json:"reason"`
 }
 
 // User represents an X/Twitter user profile.
@@ -129,7 +141,24 @@ type Tweet struct {
 	Place             *TweetPlace `json:"place,omitempty"`
 	Card              *TweetCard  `json:"card,omitempty"`
 	// Metrics mirrors the API's nested metrics object.
+	// On a repost, the top-level counts (Metrics and the *Count fields) are the ORIGINAL post's.
 	Metrics *TweetMetrics `json:"metrics,omitempty"`
+
+	// Fields added in the API update of 16/11/2026 (evening). Nullable: nil means X did not send it.
+	// IsPinned: pinned on its author's profile. ConversationControlled / LimitedReply: reply restrictions.
+	IsPinned               *bool `json:"is_pinned"`
+	ConversationControlled *bool `json:"conversation_controlled"`
+	LimitedReply           *bool `json:"limited_reply"`
+	// DisplayTextRange is [start, end] of the visible text, or nil.
+	DisplayTextRange []int `json:"display_text_range"`
+	// Community is set when the post was made in a community.
+	Community *TweetCommunity `json:"community"`
+}
+
+// TweetCommunity is the community a tweet was posted in.
+type TweetCommunity struct {
+	ID   *string `json:"id"`
+	Name *string `json:"name"`
 }
 
 // InReplyTo describes the post a reply answers.
@@ -161,6 +190,11 @@ type TweetPlace struct {
 	FullName    *string `json:"full_name"`
 	Country     *string `json:"country"`
 	CountryCode *string `json:"country_code"`
+	ID          *string `json:"id"`
+	Name        *string `json:"name"`
+	PlaceType   *string `json:"place_type"`
+	// BoundingBox is X's nested coordinate arrays, left undecoded.
+	BoundingBox json.RawMessage `json:"bounding_box"`
 }
 
 // TweetCard is the link/poll card attached to a tweet.
@@ -246,6 +280,27 @@ type Media struct {
 	AltText    string `json:"alt_text,omitempty"`
 	// VideoURL is the playable video file for video/GIF media.
 	VideoURL string `json:"video_url,omitempty"`
+
+	// Fields added in the API update of 16/11/2026 (evening). Nullable.
+	MediaKey    *string     `json:"media_key"`
+	DisplayURL  *string     `json:"display_url"`
+	ExpandedURL *string     `json:"expanded_url"`
+	Video       *MediaVideo `json:"video"`
+}
+
+// MediaVideo describes a video or GIF attachment.
+type MediaVideo struct {
+	DurationMs *int `json:"duration_ms"`
+	// AspectRatio is [width, height], or nil.
+	AspectRatio []int          `json:"aspect_ratio"`
+	Variants    []VideoVariant `json:"variants"`
+}
+
+// VideoVariant is one encoding of a video. Bitrate is nil for the m3u8 playlist.
+type VideoVariant struct {
+	Bitrate     *int    `json:"bitrate"`
+	ContentType *string `json:"content_type"`
+	URL         *string `json:"url"`
 }
 
 // TrendingTopic represents a trending topic.
@@ -294,20 +349,22 @@ type Community struct {
 	MemberCount int    `json:"member_count,omitempty"`
 
 	// Fields below are nullable: nil means X did not send it.
-	ModeratorCount *int              `json:"moderator_count"`
-	CreatedAt      *string           `json:"created_at"`
-	JoinPolicy     *string           `json:"join_policy"`
-	InvitesPolicy  *string           `json:"invites_policy"`
-	IsNSFW         *bool             `json:"is_nsfw"`
-	Question       *string           `json:"question"`
-	Topic          *CommunityTopic   `json:"topic"`
-	SearchTags     []string          `json:"search_tags"`
-	BannerImage    *string           `json:"banner_image"`
-	Rules          []CommunityRule   `json:"rules"`
-	Creator        *User             `json:"creator"`
-	Admin          *User             `json:"admin"`
-	MembersPreview []json.RawMessage `json:"members_preview"`
-	URL            *string           `json:"url"`
+	ModeratorCount *int            `json:"moderator_count"`
+	CreatedAt      *string         `json:"created_at"`
+	JoinPolicy     *string         `json:"join_policy"`
+	InvitesPolicy  *string         `json:"invites_policy"`
+	IsNSFW         *bool           `json:"is_nsfw"`
+	Question       *string         `json:"question"`
+	Topic          *CommunityTopic `json:"topic"`
+	SearchTags     []string        `json:"search_tags"`
+	BannerImage    *string         `json:"banner_image"`
+	Rules          []CommunityRule `json:"rules"`
+	Creator        *User           `json:"creator"`
+	Admin          *User           `json:"admin"`
+	// MembersPreview is a sample of member profiles. Before 1.3.0 this was typed
+	// []json.RawMessage (the route only went live on 16/11/2026 and sends user objects).
+	MembersPreview []User  `json:"members_preview"`
+	URL            *string `json:"url"`
 }
 
 // CommunityTopic is the topic a community is filed under.
@@ -318,8 +375,9 @@ type CommunityTopic struct {
 
 // CommunityRule is one rule of a community.
 type CommunityRule struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	ID          *string `json:"id"`
+	Name        string  `json:"name"`
+	Description string  `json:"description"`
 }
 
 // AccountCredits is the credit balance returned by GET /account/credits (free call).
@@ -366,6 +424,10 @@ type WriteResult struct {
 	Success bool   `json:"success"`
 	TweetID string `json:"tweet_id,omitempty"`
 	Message string `json:"message,omitempty"`
+	// ID, Text and URL are what tweets/create answers with.
+	ID   string `json:"id,omitempty"`
+	Text string `json:"text,omitempty"`
+	URL  string `json:"url,omitempty"`
 }
 
 // PaginationParams specifies pagination options for list endpoints.
@@ -380,8 +442,9 @@ type WriteResult struct {
 //   - IncludeUnavailable: followers, following, verified-followers. Also returns
 //     suspended/deactivated accounts as rows with User.Unavailable set (not billed).
 //
-// Member, moderator and reply pages may return more rows than Count: X serves
-// whole pages, so treat Count as a minimum there.
+// Member and moderator pages may return more rows than Count: X serves whole pages, so
+// treat Count as a minimum there. User replies return exactly Count rows; their next
+// cursor may be an opaque string starting "xo1." that you pass back unchanged.
 type PaginationParams struct {
 	Count  int
 	Cursor string
@@ -390,6 +453,9 @@ type PaginationParams struct {
 	Since              string
 	Until              string
 	IncludeUnavailable bool
+	// IncludeReplies is honored by tweet quotes and list tweets only. nil keeps the API
+	// default (true); a pointer to false leaves replies out.
+	IncludeReplies *bool
 }
 
 // SearchParams specifies parameters for tweet search.

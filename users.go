@@ -319,6 +319,26 @@ func (s *UsersService) BatchGet(ctx context.Context, usernames []string) ([]User
 	return resp.Data, nil
 }
 
+// BatchGetWithMeta is BatchGet that also returns the response Meta. Meta.Unavailable lists
+// the suspended or deactivated accounts among the usernames that were not returned.
+func (s *UsersService) BatchGetWithMeta(ctx context.Context, usernames []string) ([]User, Meta, error) {
+	if len(usernames) == 0 {
+		return nil, Meta{}, fmt.Errorf("xcrop: usernames must not be empty")
+	}
+	if len(usernames) > 100 {
+		return nil, Meta{}, fmt.Errorf("xcrop: BatchGet supports max 100 usernames, got %d", len(usernames))
+	}
+	body := struct {
+		Usernames []string `json:"usernames"`
+	}{Usernames: usernames}
+	var resp UsersResponse
+	err := s.http.do(ctx, requestOptions{method: "POST", path: "/users/batch", body: body}, &resp)
+	if err != nil {
+		return nil, Meta{}, err
+	}
+	return resp.Data, resp.Meta, nil
+}
+
 // BatchGetByIDs retrieves multiple users by numeric X user id in a single request. Max 100.
 // Ids are sent as strings so values above 2^53 keep their precision.
 func (s *UsersService) BatchGetByIDs(ctx context.Context, ids []string) ([]User, error) {

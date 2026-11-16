@@ -40,7 +40,7 @@ func main() {
 
 ## Features
 
-- **47 API endpoints**: users, tweets, search, lists, communities, trending, account monitoring, write operations, interaction checks, eligibility checks
+- **58 API endpoints**: users, tweets, search, lists, communities, trending, account monitoring, write operations, interaction checks, eligibility checks
 - **Auto-retry**: exponential backoff on 429 (rate limit) and 5xx (server error), max 3 retries
 - **Pagination iterator**: iterate through pages automatically with `Next()`/`Item()` pattern
 - **Context support**: all methods accept `context.Context` for cancellation and timeouts
@@ -48,7 +48,7 @@ func main() {
 - **Typed errors**: `*xcrop.APIError` with status code, message, and error code
 - **Zero dependencies**: only Go standard library
 
-Rate limits are per API key, by plan: **60 req/min (Starter)**, **300 req/min (Basic)**, **600 req/min (Pro)**, **300 req/min (PAYG)**. All 47 endpoints, including Write API and interaction/eligibility checks, are available on every plan, including the free Starter tier; plans differ only by monthly credits, rate limit, and credit price.
+Rate limits are per API key, by plan: **60 req/min (Starter)**, **300 req/min (Basic)**, **600 req/min (Pro)**, **300 req/min (PAYG)**. All 58 endpoints, including Write API and interaction/eligibility checks, are available on every plan, including the free Starter tier; plans differ only by monthly credits, rate limit, and credit price.
 
 ## Usage
 
@@ -237,7 +237,7 @@ subscribers, meta, err := client.Lists.GetSubscribers(ctx, "1234567890", params)
 
 ### Communities
 
-Community endpoints are live. X serves whole pages, so members, moderators and replies may return more rows than `Count` (treat it as a minimum).
+Community endpoints are live. X serves whole pages, so members and moderators may return more rows than `Count` (treat it as a minimum). `Community.MembersPreview` is a `[]User`.
 
 ```go
 community, err := client.Communities.Get(ctx, "1708766018985501165")
@@ -319,6 +319,48 @@ fmt.Println(credits.TotalRemaining, credits.PlanRemaining, credits.TopupRemainin
 client.Account.Disconnect(ctx)
 ```
 
+### Write API
+
+Every call below needs a connected X account (`Account.Connect`), a key with write permission and a paid plan. Each costs 100 credits flat. Toggle results carry `Already` (true when X said the state was already that).
+
+```go
+// Bookmark / pin (pin works on your own posts only; another account's post is 400 X_REFUSED)
+b, err := client.Tweets.Bookmark(ctx, "1234567890")   // b.Bookmarked, b.Already
+client.Tweets.Unbookmark(ctx, "1234567890")
+client.Tweets.Pin(ctx, "1234567890")
+client.Tweets.Unpin(ctx, "1234567890")
+
+// Mute / block by handle or "id:<digits>"
+client.Users.Mute(ctx, "someone")
+client.Users.Unmute(ctx, "someone")
+client.Users.Block(ctx, "id:44196397")
+client.Users.Unblock(ctx, "someone")
+
+// Edit the profile: only non-nil fields change (name 50, description 160, location 30, url 100 chars)
+name, bio := "New name", "New bio"
+res, err := client.Account.UpdateProfile(ctx, &xcrop.UpdateProfileParams{Name: &name, Description: &bio})
+fmt.Println(res.Updated)
+
+// Direct message
+dm, err := client.DM.Send(ctx, &xcrop.SendDMParams{Username: "someone", Text: "hello"})
+if xcrop.HasCode(err, xcrop.ErrCodeDMNotAllowed) { /* recipient's DM settings refuse this account */ }
+
+// Upload media, then tweet with it, optionally into a community.
+// CommunityID is a STRING of digits; community posts are limited to 280 characters.
+up, err := client.Media.Upload(ctx, &xcrop.UploadMediaParams{Base64: b64, MimeType: "image/png"}) // max 5 MB decoded
+post, err := client.Tweets.CreateWithParams(ctx, &xcrop.CreateTweetParams{
+    Text:        "Hello",
+    MediaIDs:    []string{up.MediaID},
+    CommunityID: "1493446837214187523",
+})
+
+// Leave replies out of quotes and list tweets (IncludeReplies nil = API default, true)
+no := false
+quotes, meta, err := client.Tweets.GetQuotes(ctx, "1234567890", &xcrop.PaginationParams{IncludeReplies: &no})
+```
+
+Write errors expose `APIError.Code` (`ErrCodeXRefused`, `ErrCodeNotFound`, `ErrCodeUserSuspended`, `ErrCodeDMNotAllowed`, `ErrCodeNoXAccount`, `ErrCodeBadCommunityID`, `ErrCodePermissionDenied`, `ErrCodePlanUpgradeRequired`, `ErrCodeSessionExpired`) and `APIError.XReason` (X's own wording on NOT_FOUND and X_REFUSED).
+
 ### Interaction & Eligibility Checks
 
 Check if a user performed specific interactions on a tweet, or whether an account meets campaign eligibility criteria. Does not require a connected account: it uses pool accounts.
@@ -394,20 +436,22 @@ Full API documentation: [https://xcrop.io/docs](https://xcrop.io/docs)
 
 | Service | Description |
 |---------|-------------|
-| `client.Users` | User profiles, tweets, followers, follower IDs, following, following IDs, mentions, replies, media, verified-followers, batch (usernames or ids), check-follow, follow/unfollow, eligibility checks (qualified-account, qualified-name) |
-| `client.Tweets` | Single tweet, conversation, quotes, retweeters, batch, create/reply/quote/delete, like/unlike, retweet/unretweet, interaction checks (retweet/reply/quote) |
+| `client.Users` | User profiles, tweets, followers, follower IDs, following, following IDs, mentions, replies, media, verified-followers, batch (usernames or ids), check-follow, follow/unfollow, mute/unmute, block/unblock, eligibility checks (qualified-account, qualified-name) |
+| `client.Tweets` | Single tweet, conversation, quotes, retweeters, batch, create/reply/quote/delete, like/unlike, retweet/unretweet, bookmark/unbookmark, pin/unpin, interaction checks (retweet/reply/quote) |
 | `client.Search` | Tweet search, user search |
 | `client.Lists` | List tweets, members, subscribers |
 | `client.Communities` | Community details, tweets, members, moderators |
 | `client.Trending` | Trending topics |
-| `client.Account` | Connect/disconnect X account, check status, credit balance, for account monitoring and Write API |
+| `client.Account` | Connect/disconnect X account, check status, credit balance, profile update, for account monitoring and Write API |
+| `client.DM` | Send a direct message |
+| `client.Media` | Upload an image, GIF or short video for a tweet |
 | `client.Stream` | SSE real-time stream |
 
 ### Rate Limits & Pricing
 
 | Plan | Rate limit | Notes |
 |------|------------|-------|
-| Starter (free) | 60 req/min | All 47 endpoints available, limited monthly credits |
+| Starter (free) | 60 req/min | All 58 endpoints available, limited monthly credits |
 | Basic | 300 req/min | |
 | Pro | 600 req/min | |
 | Pay-as-you-go | 300 req/min | |
@@ -437,6 +481,15 @@ for scanner.Scan() {
     }
 }
 ```
+
+## Changes in 1.3.0
+
+- New Write API (11 endpoints, 47 to 58 in total): `Tweets.Bookmark/Unbookmark/Pin/Unpin`, `Users.Mute/Unmute/Block/Unblock`, `Account.UpdateProfile`, `DM.Send`, `Media.Upload`
+- New: `Tweets.CreateWithParams` with `CreateTweetParams{Text, MediaIDs, CommunityID}`; `PaginationParams.IncludeReplies` (`*bool`, quotes and list tweets); `Users.BatchGetWithMeta` (`Meta.Unavailable`); `Trending.GetWithMeta` (`Meta.AsOf`)
+- New response fields (nullable, pointers): `Tweet.IsPinned/ConversationControlled/LimitedReply/DisplayTextRange/Community`, `Media.MediaKey/DisplayURL/ExpandedURL/Video`, `TweetPlace.ID/Name/PlaceType/BoundingBox`, `CommunityRule.ID`; tweet `Author` now fills the fuller profile fields the API sends
+- New error codes: `ErrCodeXRefused`, `ErrCodeDMNotAllowed`, `ErrCodeNoXAccount`, `ErrCodePermissionDenied`, `ErrCodePlanUpgradeRequired`, `ErrCodeSessionExpired`; `APIError.XReason`
+- Fixed: `Community.MembersPreview` is now `[]User` (was `[]json.RawMessage`; the route only went live on 16/11/2026 and sends user objects)
+- Docs: user replies return exactly `Count` rows and may give an opaque `xo1.` cursor (pass it back unchanged); followers and following come newest first; on a repost the top-level counts are the original post's
 
 ## Changes in 1.2.0
 
