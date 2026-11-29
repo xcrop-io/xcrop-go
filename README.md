@@ -48,7 +48,7 @@ func main() {
 - **Typed errors**: `*xcrop.APIError` with status code, message, and error code
 - **Zero dependencies**: only Go standard library
 
-Rate limits are per API key, by plan: **60 req/min (Starter)**, **300 req/min (Basic)**, **600 req/min (Pro)**, **300 req/min (PAYG)**. All 58 endpoints, including Write API and interaction/eligibility checks, are available on every plan, including the free Starter tier; plans differ only by monthly credits, rate limit, and credit price.
+Rate limits are per API key, by plan: **60 req/min (Starter)**, **600 req/min (Basic)**, **1,200 req/min (Pro)**, **600 req/min (PAYG)**. All 58 endpoints, including Write API and interaction/eligibility checks, are available on every plan, including the free Starter tier; plans differ only by monthly credits, rate limit, and credit price.
 
 ## Usage
 
