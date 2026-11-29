@@ -401,13 +401,6 @@ type AccountStatus struct {
 	UserID    string `json:"user_id,omitempty"`
 }
 
-// InteractionCheck represents the result of an interaction check.
-type InteractionCheck struct {
-	Found    bool   `json:"found"`
-	TweetID  string `json:"tweet_id,omitempty"`
-	Username string `json:"username"`
-}
-
 // List represents an X/Twitter list.
 type List struct {
 	ID            string `json:"id"`

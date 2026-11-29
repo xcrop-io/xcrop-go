@@ -368,10 +368,12 @@ Check if a user performed specific interactions on a tweet, or whether an accoun
 ```go
 // Check if user retweeted
 check, err := client.Tweets.CheckRetweet(ctx, "1234567890", "elonmusk")
-fmt.Println(check.Found) // true or false
+fmt.Println(check.Found)   // true or false (always false before 1.3.1)
+fmt.Println(check.Scanned) // how far the check looked
 
-// Check reply, quote
-client.Tweets.CheckReply(ctx, "1234567890", "elonmusk")
+// Check reply, quote; MinTags also requires that many @mentions
+reply, _ := client.Tweets.CheckReply(ctx, "1234567890", "elonmusk", &xcrop.CheckOptions{MinTags: 2})
+fmt.Println(reply.Verified) // Found AND MinTags met: gate on this
 client.Tweets.CheckQuote(ctx, "1234567890", "elonmusk")
 
 // Check follow relationship between two users
@@ -451,10 +453,10 @@ Full API documentation: [https://xcrop.io/docs](https://xcrop.io/docs)
 
 | Plan | Rate limit | Notes |
 |------|------------|-------|
-| Starter (free) | 60 req/min | All 58 endpoints available, limited monthly credits |
-| Basic | 300 req/min | |
-| Pro | 600 req/min | |
-| Pay-as-you-go | 300 req/min | |
+| Starter (free) | 60 req/min | Every endpoint available, limited monthly credits |
+| Basic | 600 req/min | |
+| Pro | 1,200 req/min | |
+| Pay-as-you-go | 600 req/min | |
 
 Every plan can call every endpoint, Write API and interaction/eligibility checks included. Plans differ only by monthly credits, rate limit, and credit price. See [https://xcrop.io/pricing](https://xcrop.io/pricing) for current credit rates.
 
@@ -482,6 +484,12 @@ for scanner.Scan() {
 }
 ```
 
+## Changes in 1.3.1
+
+- Fixed: `InteractionCheck.Found` was always false (it decoded a `found` key the API never sends); it now carries `retweeted` / `replied` / `quoted`. New fields `Verified`, `Retweeted`, `Replied`, `Quoted`, `Source`, `Scanned`, `Tags*`, `ReplyTweet`, `QuoteTweet`
+- New: optional `&CheckOptions{MinTags}` on `CheckReply` / `CheckQuote`
+- Docs: rate limits per plan corrected (Basic 600, Pro 1,200, Pay-as-you-go 600 req/min); examples repo linked
+
 ## Changes in 1.3.0
 
 - New Write API (11 endpoints, 47 to 58 in total): `Tweets.Bookmark/Unbookmark/Pin/Unpin`, `Users.Mute/Unmute/Block/Unblock`, `Account.UpdateProfile`, `DM.Send`, `Media.Upload`
@@ -499,6 +507,10 @@ for scanner.Scan() {
 - Fixed: `Users.Get` and `Tweets.Get` failed to decode because `created_at` arrives in X's format (`Wed Dec 19 20:20:32 +0000 2007`); `CreatedAt` stays a `time.Time` and now accepts both that format and RFC 3339 (a missing or unrecognised value leaves it zero; check `CreatedAt.IsZero()`)
 - Fixed: iterators stopped after the first page (they now read `meta.next_cursor` / `meta.has_next_page`)
 - Fixed: tweets with hashtags failed to decode (the API sends hashtags as plain strings)
+
+## Examples
+
+Runnable scripts (followers to CSV, giveaway check, keyword monitor, reposters) in JavaScript and Python: [xcrop-io/xcrop-examples](https://github.com/xcrop-io/xcrop-examples)
 
 ## License
 
