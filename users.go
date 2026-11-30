@@ -472,6 +472,8 @@ func (s *UsersService) CheckQualifiedName(ctx context.Context, username, contain
 }
 
 // Follow follows a user. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *UsersService) Follow(ctx context.Context, username string) (*WriteResult, error) {
 	if username == "" {
 		return nil, fmt.Errorf("xcrop: username must not be empty")
@@ -491,6 +493,8 @@ func (s *UsersService) Follow(ctx context.Context, username string) (*WriteResul
 }
 
 // Unfollow unfollows a user. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *UsersService) Unfollow(ctx context.Context, username string) (*WriteResult, error) {
 	if username == "" {
 		return nil, fmt.Errorf("xcrop: username must not be empty")

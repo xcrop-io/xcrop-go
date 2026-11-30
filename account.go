@@ -22,6 +22,8 @@ type ConnectResponse struct {
 
 // Connect connects an X account to the API user for write operations.
 // Provide username, password, and optionally a TOTP secret for 2FA accounts.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *AccountService) Connect(ctx context.Context, params *ConnectParams) (*WriteResult, error) {
 	if params == nil {
 		return nil, fmt.Errorf("xcrop: ConnectParams must not be nil")
@@ -51,6 +53,8 @@ type StatusResponse struct {
 }
 
 // Status checks the connection status of the X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *AccountService) Status(ctx context.Context) (*AccountStatus, error) {
 	var resp StatusResponse
 	err := s.http.do(ctx, requestOptions{
@@ -70,6 +74,8 @@ type DisconnectResponse struct {
 }
 
 // Disconnect disconnects the X account and removes stored credentials.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *AccountService) Disconnect(ctx context.Context) (*WriteResult, error) {
 	var resp DisconnectResponse
 	err := s.http.do(ctx, requestOptions{

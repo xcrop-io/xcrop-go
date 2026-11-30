@@ -145,6 +145,8 @@ func (s *TweetsService) BatchGet(ctx context.Context, tweetIDs []string) ([]Twee
 }
 
 // Create creates a new tweet. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) Create(ctx context.Context, text string) (*WriteResult, error) {
 	if text == "" {
 		return nil, fmt.Errorf("xcrop: tweet text must not be empty")
@@ -169,6 +171,8 @@ func (s *TweetsService) Create(ctx context.Context, text string) (*WriteResult, 
 }
 
 // Reply replies to a tweet. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) Reply(ctx context.Context, tweetID, text string) (*WriteResult, error) {
 	if tweetID == "" {
 		return nil, fmt.Errorf("xcrop: tweetId must not be empty")
@@ -197,6 +201,8 @@ func (s *TweetsService) Reply(ctx context.Context, tweetID, text string) (*Write
 }
 
 // Quote creates a quote tweet. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) Quote(ctx context.Context, tweetID, text string) (*WriteResult, error) {
 	if tweetID == "" {
 		return nil, fmt.Errorf("xcrop: tweetId must not be empty")
@@ -225,6 +231,8 @@ func (s *TweetsService) Quote(ctx context.Context, tweetID, text string) (*Write
 }
 
 // Delete deletes a tweet. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) Delete(ctx context.Context, tweetID string) (*WriteResult, error) {
 	if tweetID == "" {
 		return nil, fmt.Errorf("xcrop: tweetId must not be empty")
@@ -244,6 +252,8 @@ func (s *TweetsService) Delete(ctx context.Context, tweetID string) (*WriteResul
 }
 
 // Like likes a tweet. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) Like(ctx context.Context, tweetID string) (*WriteResult, error) {
 	if tweetID == "" {
 		return nil, fmt.Errorf("xcrop: tweetId must not be empty")
@@ -263,6 +273,8 @@ func (s *TweetsService) Like(ctx context.Context, tweetID string) (*WriteResult,
 }
 
 // Unlike unlikes a tweet. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) Unlike(ctx context.Context, tweetID string) (*WriteResult, error) {
 	if tweetID == "" {
 		return nil, fmt.Errorf("xcrop: tweetId must not be empty")
@@ -282,6 +294,8 @@ func (s *TweetsService) Unlike(ctx context.Context, tweetID string) (*WriteResul
 }
 
 // Retweet retweets a tweet. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) Retweet(ctx context.Context, tweetID string) (*WriteResult, error) {
 	if tweetID == "" {
 		return nil, fmt.Errorf("xcrop: tweetId must not be empty")
@@ -301,6 +315,8 @@ func (s *TweetsService) Retweet(ctx context.Context, tweetID string) (*WriteResu
 }
 
 // Unretweet removes a retweet. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) Unretweet(ctx context.Context, tweetID string) (*WriteResult, error) {
 	if tweetID == "" {
 		return nil, fmt.Errorf("xcrop: tweetId must not be empty")

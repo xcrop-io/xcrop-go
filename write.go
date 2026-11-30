@@ -115,6 +115,8 @@ func requireID(name, v string) error {
 
 // CreateWithParams creates a tweet with optional media and community. Create(ctx, text) is
 // the plain form. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) CreateWithParams(ctx context.Context, params *CreateTweetParams) (*WriteResult, error) {
 	if params == nil || params.Text == "" {
 		return nil, fmt.Errorf("xcrop: tweet text must not be empty")
@@ -123,6 +125,8 @@ func (s *TweetsService) CreateWithParams(ctx context.Context, params *CreateTwee
 }
 
 // Bookmark bookmarks a tweet. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) Bookmark(ctx context.Context, tweetID string) (*TweetBookmarkResult, error) {
 	if err := requireID("tweetId", tweetID); err != nil {
 		return nil, err
@@ -131,6 +135,8 @@ func (s *TweetsService) Bookmark(ctx context.Context, tweetID string) (*TweetBoo
 }
 
 // Unbookmark removes a bookmark. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) Unbookmark(ctx context.Context, tweetID string) (*TweetBookmarkResult, error) {
 	if err := requireID("tweetId", tweetID); err != nil {
 		return nil, err
@@ -140,6 +146,8 @@ func (s *TweetsService) Unbookmark(ctx context.Context, tweetID string) (*TweetB
 
 // Pin pins one of your own tweets to your profile (another account's tweet answers 400
 // X_REFUSED). Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) Pin(ctx context.Context, tweetID string) (*TweetPinResult, error) {
 	if err := requireID("tweetId", tweetID); err != nil {
 		return nil, err
@@ -148,6 +156,8 @@ func (s *TweetsService) Pin(ctx context.Context, tweetID string) (*TweetPinResul
 }
 
 // Unpin unpins a tweet from your profile. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *TweetsService) Unpin(ctx context.Context, tweetID string) (*TweetPinResult, error) {
 	if err := requireID("tweetId", tweetID); err != nil {
 		return nil, err
@@ -156,6 +166,8 @@ func (s *TweetsService) Unpin(ctx context.Context, tweetID string) (*TweetPinRes
 }
 
 // Mute mutes a user (username, or "id:<digits>"). Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *UsersService) Mute(ctx context.Context, username string) (*UserMuteResult, error) {
 	if err := requireID("username", username); err != nil {
 		return nil, err
@@ -164,6 +176,8 @@ func (s *UsersService) Mute(ctx context.Context, username string) (*UserMuteResu
 }
 
 // Unmute unmutes a user. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *UsersService) Unmute(ctx context.Context, username string) (*UserMuteResult, error) {
 	if err := requireID("username", username); err != nil {
 		return nil, err
@@ -172,6 +186,8 @@ func (s *UsersService) Unmute(ctx context.Context, username string) (*UserMuteRe
 }
 
 // Block blocks a user (username, or "id:<digits>"). Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *UsersService) Block(ctx context.Context, username string) (*UserBlockResult, error) {
 	if err := requireID("username", username); err != nil {
 		return nil, err
@@ -180,6 +196,8 @@ func (s *UsersService) Block(ctx context.Context, username string) (*UserBlockRe
 }
 
 // Unblock unblocks a user. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *UsersService) Unblock(ctx context.Context, username string) (*UserBlockResult, error) {
 	if err := requireID("username", username); err != nil {
 		return nil, err
@@ -189,6 +207,8 @@ func (s *UsersService) Unblock(ctx context.Context, username string) (*UserBlock
 
 // UpdateProfile edits the connected account's name, description, location or URL. Only the
 // non-nil fields of params change. Requires a connected X account.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *AccountService) UpdateProfile(ctx context.Context, params *UpdateProfileParams) (*UpdateProfileResult, error) {
 	if params == nil || (params.Name == nil && params.Description == nil && params.Location == nil && params.URL == nil) {
 		return nil, fmt.Errorf("xcrop: UpdateProfileParams needs at least one of Name, Description, Location, URL")
@@ -207,6 +227,8 @@ func newDMService(h *httpClient) *DMService {
 
 // Send sends a 1:1 direct message from the connected X account. A recipient whose DM settings
 // refuse the account answers 403 with code DM_NOT_ALLOWED (ErrCodeDMNotAllowed).
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *DMService) Send(ctx context.Context, params *SendDMParams) (*SendDMResult, error) {
 	if params == nil {
 		return nil, fmt.Errorf("xcrop: SendDMParams must not be nil")
@@ -231,6 +253,8 @@ func newMediaService(h *httpClient) *MediaService {
 
 // Upload uploads an image, GIF or short video (max 5 MB decoded) and returns a media id to
 // pass in CreateTweetParams.MediaIDs.
+//
+// Deprecated: The XCROP Write API is currently unavailable; the server answers 404.
 func (s *MediaService) Upload(ctx context.Context, params *UploadMediaParams) (*UploadMediaResult, error) {
 	if params == nil || params.Base64 == "" {
 		return nil, fmt.Errorf("xcrop: UploadMediaParams.Base64 must not be empty")
